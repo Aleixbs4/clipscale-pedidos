@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#11131a">
+<title>ClipScale: dejar pedido</title>
+<style>
+  :root { color-scheme: dark; --bg:#11131a; --field:#1a1d27; --line:#2b2f3d; --text:#eef0f5; --muted:#9aa0b0; --accent:#e8ff5a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  main { max-width:34rem; margin:0 auto; padding:24px 18px calc(32px + env(safe-area-inset-bottom)); }
+  h1 { font-size:1.35rem; margin:0 0 4px; }
+  p { margin:0; color:var(--muted); font-size:.92rem; }
+  form { margin-top:22px; display:grid; gap:14px; }
+  label { display:grid; gap:6px; font-size:.86rem; color:var(--muted); }
+  input, select, textarea { width:100%; min-height:44px; padding:10px 12px; font:inherit; color:var(--text); background:var(--field); border:1px solid var(--line); border-radius:10px; }
+  textarea { min-height:96px; resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  button { min-height:50px; margin-top:4px; border:0; border-radius:10px; font:inherit; font-weight:700; background:var(--accent); color:#11131a; cursor:pointer; }
+  nav { margin-top:22px; display:flex; gap:20px; flex-wrap:wrap; }
+  a { color:var(--text); text-underline-offset:3px; display:inline-block; padding:10px 0; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Dejar un pedido</h1>
+  <p>Queda en cola aunque el Mac esté apagado. Al pulsar el botón se abre GitHub: confirma con "Create".</p>
+
+  <form id="order">
+    <label>Qué quieres
+      <select name="mode">
+        <option value="potential_video">Sacar clips de un vídeo</option>
+        <option value="inspiration_clippers">Replicar un TikTok o Reel</option>
+      </select>
+    </label>
+    <label data-only="inspiration_clippers" hidden>Enlace del TikTok o Reel
+      <input name="inspiration_url" type="url" inputmode="url" placeholder="https://">
+    </label>
+    <label><span id="sourceLabel">Enlace del vídeo (YouTube o Drive)</span>
+      <input name="source_url" type="url" inputmode="url" placeholder="https://" required>
+    </label>
+    <div class="row">
+      <label>Número de clips
+        <input name="num_clips" type="number" min="1" max="10" value="3" required>
+      </label>
+      <label>Para quién
+        <select name="client_mode">
+          <option value="carlos">Carlos</option>
+          <option value="demo_client">Muestra cliente</option>
+        </select>
+      </label>
+    </div>
+    <label data-client hidden>Nombre del cliente
+      <input name="client_name" maxlength="80">
+    </label>
+    <label>Estilo
+      <select name="clip_type">
+        <option value="auto">Lo decide según la escena</option>
+        <option value="edit_calavera">Calavera</option>
+        <option value="debate_calavera">Debate 2 hablantes</option>
+        <option value="lifestyle">Lifestyle (3 B-rolls)</option>
+        <option value="emotivo">Emotivo</option>
+        <option value="noticia">Noticia (sin cierre)</option>
+      </select>
+    </label>
+    <label>Formato
+      <select name="layout">
+        <option value="auto">Lo decide según la escena</option>
+        <option value="split_media">Vídeo y foto, mitad y mitad</option>
+        <option value="podcast_stack">Dos personas, una encima de otra</option>
+        <option value="gameplay_facecam">Cara y juego, 30/70</option>
+        <option value="debate_dual">Debate, cara a cara</option>
+        <option value="full_vertical">Vídeo a pantalla completa</option>
+      </select>
+    </label>
+    <label>Indicaciones (opcional)
+      <textarea name="instructions" maxlength="1500"></textarea>
+    </label>
+    <button type="submit">Poner en cola</button>
+  </form>
+
+  <nav>
+    <a href="https://github.com/Aleixbs4/clipscale-auto-editor./issues" rel="noreferrer">Ver la cola</a>
+    <a href="http://127.0.0.1:8766/">Abrir ClipScale en este Mac</a>
+  </nav>
+</main>
+<script>
+  const REPO = "https://github.com/Aleixbs4/clipscale-auto-editor.";
+  const form = document.getElementById("order");
+
+  function refresh() {
+    const replicate = form.mode.value === "inspiration_clippers";
+    form.querySelector("[data-only]").hidden = !replicate;
+    form.inspiration_url.required = replicate;
+    form.source_url.required = !replicate;
+    document.getElementById("sourceLabel").textContent = replicate
+      ? "Enlace del vídeo original (opcional)" : "Enlace del vídeo (YouTube o Drive)";
+    form.client_mode.options[1].disabled = replicate;
+    if (replicate) form.client_mode.value = "carlos";
+    form.querySelector("[data-client]").hidden = form.client_mode.value !== "demo_client";
+  }
+
+  function orderUrl() {
+    const order = Object.fromEntries(new FormData(form));
+    order.num_clips = Number(order.num_clips);
+    for (const key of Object.keys(order)) if (order[key] === "") delete order[key];
+    if (order.mode !== "inspiration_clippers") delete order.inspiration_url;
+    if (order.client_mode !== "demo_client") delete order.client_name;
+    const link = new URL(order.source_url || order.inspiration_url);
+    const query = new URLSearchParams({
+      title: `[Pedido] ${order.num_clips} clips, ${link.hostname.replace(/^www\./, "")}`,
+      body: "```json\n" + JSON.stringify(order, null, 2) + "\n```",
+    });
+    return `${REPO}/issues/new?${query}`;
+  }
+
+  form.addEventListener("change", refresh);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    location.href = orderUrl();
+  });
+  refresh();
+</script>
+</body>
+</html>
